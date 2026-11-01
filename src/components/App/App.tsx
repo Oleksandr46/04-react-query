@@ -21,10 +21,7 @@ export default function App() {
     enabled: query !== "",
     placeholderData: keepPreviousData,
   });
-  console.log("data:", data);
-  console.log("isLoading:", isLoading);
-  console.log("isFetching:", isFetching);
-  console.log("isError:", isError);
+
   useEffect(() => {
     if (isSuccess && data?.results.length === 0) {
       toast.error("No movies found for your request.");
@@ -50,7 +47,6 @@ export default function App() {
       <SearchBar onSubmit={handleSearch} />
       {isError && <ErrorMessage />}
       {isFetching && <Loader />}
-      {/* <p>Movies received: {data?.results.length ?? 0}</p> */}
       {!isLoading && !isError && data && data.results.length > 0 && (
         <MovieGrid movies={data.results} onSelect={handleSelect} />
       )}
