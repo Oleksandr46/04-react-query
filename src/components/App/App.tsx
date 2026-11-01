@@ -1,36 +1,41 @@
 import toast, { Toaster } from "react-hot-toast";
 import SearchBar from "../SearchBar/SearchBar";
 import { fetchMovies } from "../../services/movieService";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Movie } from "../../types/movie";
 import MovieGrid from "../MovieGrid/MovieGrid";
 import ErrorMessage from "../ErrorMessage/ErrorMessage";
 import Loader from "../Loader/Loader";
 import MovieModal from "../MovieModal/MovieModal";
+import Pagination from "../ReactPaginate/ReactPaginate";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 export default function App() {
-  const [movies, setMovies] = useState<Movie[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isError, setIsError] = useState(false);
+  const [query, setQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
   const [selectMovie, setSelectMovie] = useState<Movie | null>(null);
 
-  const handleSubmit = async (query: string) => {
-    try {
-      setMovies([]);
-      setIsLoading(true);
-
-      const movie = await fetchMovies(query);
-
-      if (movie.length === 0) {
-        toast.error("No movies found for your request.");
-        return;
-      }
-      setMovies(movie);
-    } catch {
-      setIsError(true);
-    } finally {
-      setIsLoading(false);
+  const { data, isLoading, isFetching, isError, isSuccess } = useQuery({
+    queryKey: ["movies", query, currentPage],
+    queryFn: () => fetchMovies(query, currentPage),
+    enabled: query !== "",
+    placeholderData: keepPreviousData,
+  });
+  console.log("data:", data);
+  console.log("isLoading:", isLoading);
+  console.log("isFetching:", isFetching);
+  console.log("isError:", isError);
+  useEffect(() => {
+    if (isSuccess && data?.results.length === 0) {
+      toast.error("No movies found for your request.");
     }
+  }, [isSuccess, data]);
+
+  const totalPages = data?.total_pages ?? 0;
+
+  const handleSearch = (query: string) => {
+    setQuery(query);
+    setCurrentPage(1);
   };
   const handleSelect = (movie: Movie) => {
     setSelectMovie(movie);
@@ -42,13 +47,21 @@ export default function App() {
   return (
     <>
       <Toaster />
-      <SearchBar onSubmit={handleSubmit} />
+      <SearchBar onSubmit={handleSearch} />
       {isError && <ErrorMessage />}
-      {isLoading && <Loader />}
-      {!isLoading && !isError && movies.length > 0 && (
-        <MovieGrid movies={movies} onSelect={handleSelect} />
+      {isFetching && <Loader />}
+      {/* <p>Movies received: {data?.results.length ?? 0}</p> */}
+      {!isLoading && !isError && data && data.results.length > 0 && (
+        <MovieGrid movies={data.results} onSelect={handleSelect} />
       )}
       {selectMovie && <MovieModal movie={selectMovie} onClose={closeModal} />}
+      {isSuccess && totalPages > 1 && (
+        <Pagination
+          totalPages={totalPages}
+          currentPage={currentPage}
+          onPageChange={setCurrentPage}
+        />
+      )}
     </>
   );
 }
